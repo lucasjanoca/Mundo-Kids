@@ -4,7 +4,7 @@
  */
 'use strict';
 
-const VERSION='mundo-kids-pwa-v1.0.0';
+const VERSION='mundo-kids-pwa-v1.0.1';
 const STATIC_CACHE=VERSION+'-static';
 const PAGE_CACHE=VERSION+'-pages';
 const OFFLINE='./offline.html';
@@ -76,8 +76,7 @@ self.addEventListener('fetch',event=>{
         }catch{return null}
       })();
       event.waitUntil(refresh.then(()=>undefined));
-      if(cached) return cached;
-      return (await refresh)||(await caches.match(OFFLINE));
+      return (await refresh)||cached||(await caches.match(OFFLINE));
     })());
     return;
   }
