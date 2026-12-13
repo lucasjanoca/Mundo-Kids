@@ -1,0 +1,26 @@
+name: Verify deployed checkout protection
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/checkout-security.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify published frontend
+        run: |
+          set -eu
+          base=https://lucasjanoca.github.io/Mundo-Kids
+          curl -fsSL --max-time 20 "$base/?audit=turnstile-v1" -o /tmp/mk.html
+          grep -q 'human-check.js?v=1' /tmp/mk.html
+          curl -fsSL --max-time 20 "$base/human-check.js?v=1" -o /tmp/mk.js
+          grep -q 'MundoKidsHumanCheck' /tmp/mk.js
+          echo 'Official GitHub Pages frontend confirmed'
+          for base in https://mundo-kids-296.pages.dev https://security-preview.mundo-kids-296.pages.dev; do
+            status=$(curl -sSL --max-time 10 -o /tmp/mk-alt.html -w '%{http_code}' "$base/" || true)
+            if [ "$status" = 200 ] && grep -q 'human-check.js?v=1' /tmp/mk-alt.html; then echo "$base UPDATED"; elif [ "$status" = 200 ]; then echo "$base OLD_VERSION"; else echo "$base UNAVAILABLE $status"; fi
+          done
