@@ -24,3 +24,20 @@ jobs:
             status=$(curl -sSL --max-time 10 -o /tmp/mk-alt.html -w '%{http_code}' "$base/" || true)
             if [ "$status" = 200 ] && grep -q 'human-check.js?v=1' /tmp/mk-alt.html; then echo "$base UPDATED"; elif [ "$status" = 200 ]; then echo "$base OLD_VERSION"; else echo "$base UNAVAILABLE $status"; fi
           done
+      - name: Verify invitation production protections without creating data
+        run: |
+          set -eu
+          base=https://raquel-25-convite.lucas-janoca.workers.dev
+          curl -fsSL --max-time 20 "$base/?audit=turnstile-v1" -o /tmp/raquel.html
+          grep -q 'RaquelHumanCheck' /tmp/raquel.html
+          for route in api/rsvps api/admin/login; do
+            for payload in '{}' '{"turnstileToken":"invalid-audit-token"}'; do
+              status=$(curl -sS --max-time 20 -o /tmp/raquel-response.json -w '%{http_code}' -H "Origin: $base" -H 'Content-Type: application/json' --data "$payload" "$base/$route")
+              test "$status" = 403
+              python3 -c 'import json; assert json.load(open("/tmp/raquel-response.json"))["code"]=="HUMAN_CHECK"'
+            done
+            echo "$route: missing and invalid tokens rejected"
+          done
+          curl -fsS --max-time 10 "$base/health" -o /tmp/raquel-health.json
+          python3 -c 'import json; assert json.load(open("/tmp/raquel-health.json"))["ok"] is True'
+          echo 'Invitation health confirmed'
