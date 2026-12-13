@@ -41,3 +41,24 @@ jobs:
           curl -fsS --max-time 10 "$base/health" -o /tmp/raquel-health.json
           python3 -c 'import json; assert json.load(open("/tmp/raquel-health.json"))["ok"] is True'
           echo 'Invitation health confirmed'
+      - name: Verify mandatory checkout challenge at the live API
+        run: |
+          set -eu
+          endpoint='https://yncspxfsvlqdnodlsosb.supabase.co/functions/v1/mundo-kids-api'
+          curl -fsS --max-time 15 "$endpoint?action=health" -o /tmp/mk-health.json
+          python3 -c 'import json; x=json.load(open("/tmp/mk-health.json")); assert x["ok"] and x["version"]==9'
+          for origin in https://lucasjanoca.github.io https://mundo-kids-296.pages.dev https://security-preview.mundo-kids-296.pages.dev; do
+            for payload in '{}' '{"turnstileToken":""}'; do
+              status=$(curl -sS --max-time 15 -o /tmp/mk-response.json -w '%{http_code}' -H "Origin: $origin" -H 'Content-Type: application/json' --data "$payload" "$endpoint?action=order")
+              test "$status" = 403
+              python3 -c 'import json; assert json.load(open("/tmp/mk-response.json"))["error"]=="human_verification_required"'
+            done
+            echo "$origin: checkout without challenge blocked"
+          done
+          status=$(curl -sS --max-time 15 -o /tmp/mk-response.json -w '%{http_code}' -H 'Origin: https://lucasjanoca.github.io' -H 'Content-Type: application/json' --data '{"turnstileToken":"invalid-audit-token"}' "$endpoint?action=order")
+          test "$status" = 401
+          python3 -c 'import json; assert json.load(open("/tmp/mk-response.json"))["error"]=="login_required"'
+          echo 'Checkout authentication remains mandatory'
+          curl -fsS --max-time 15 "$endpoint?action=products" -o /tmp/mk-products.json
+          python3 -c 'import json; assert isinstance(json.load(open("/tmp/mk-products.json"))["products"],list)'
+          echo 'Public product catalog remains available'
