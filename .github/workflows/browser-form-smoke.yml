@@ -1,0 +1,25 @@
+name: Browser form smoke tests
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/browser-form-smoke.yml','tests/browser-form-smoke.mjs']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Install isolated browser test dependencies
+        run: |
+          mkdir -p "$RUNNER_TEMP/form-audit"
+          cp tests/browser-form-smoke.mjs "$RUNNER_TEMP/form-audit/"
+          cd "$RUNNER_TEMP/form-audit"
+          npm install --ignore-scripts --no-audit --no-fund --save-exact playwright@1.56.1
+          npx playwright install --with-deps chromium
+      - name: Validate actual public pages without submitting customer data
+        run: node "$RUNNER_TEMP/form-audit/browser-form-smoke.mjs"
