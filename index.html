@@ -351,7 +351,7 @@ dialog::backdrop{background:rgba(10,24,39,.62);backdrop-filter:blur(3px)}
       <label>Faixa de valor</label>
       <select id="budget" required><option value="">Selecione</option><option>Até R$ 80</option><option>R$ 81 a R$ 150</option><option>R$ 151 a R$ 250</option><option>Acima de R$ 250</option></select>
       <button class="btn btnPrimary" style="width:100%;margin-top:13px">Ver sugestão</button>
-      <div class="giftResult" id="giftResult"></div>
+      <div class="giftResult" id="giftResult" role="status" aria-live="polite" aria-atomic="true"></div>
     </form>
   </div>
 </section>
@@ -438,7 +438,7 @@ dialog::backdrop{background:rgba(10,24,39,.62);backdrop-filter:blur(3px)}
   <button type="button" data-track-open><span>📦</span>Acompanhar</button>
 </nav>
 <a class="float" target="_blank" rel="noopener" href="https://wa.me/5515996395699?text=Olá%20Mundo%20Kids!%20Vim%20pelo%20site.">💬</a>
-<div class="toast" id="toast"></div>
+<div class="toast" id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
 
 <dialog id="productModal">
   <div class="modal">
@@ -589,7 +589,7 @@ function render(){
 }
 async function loadProducts(){
   const box=$("#products");
-  if(box)box.innerHTML='<div style="grid-column:1/-1;padding:38px;text-align:center;color:#76899d;font-weight:800">Carregando brinquedos...</div>';
+  if(box)box.innerHTML='<div style="grid-column:1/-1;padding:38px;text-align:center;color:#76899d;font-weight:800" role="status">Carregando brinquedos...</div>';
   let lastError=null;
   for(let attempt=1;attempt<=3;attempt++){
     try{
@@ -603,7 +603,7 @@ async function loadProducts(){
     }catch(e){lastError=e;if(attempt<3)await sleep(350*attempt)}
   }
   const cached=readProductCache();
-  if(cached.length){products=cached;render();renderCart();toast("Catálogo carregado. Atualizando em segundo plano.");return}
+  if(cached.length){products=cached;render();renderCart();toast("Sem conexão com o catálogo. Exibindo a última versão salva.");return}
   if(box)box.innerHTML='<div style="grid-column:1/-1;padding:34px;text-align:center;color:#76899d"><strong style="display:block;color:#14243e;margin-bottom:8px">Não consegui carregar os brinquedos agora.</strong><button class="pbtn view" data-retry-products>Tentar novamente</button></div>';
   console.error(lastError);
 }
