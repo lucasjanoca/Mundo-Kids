@@ -575,7 +575,7 @@ let toastTimer;function toast(t){const e=$("#toast");e.textContent=t;e.classList
 function brl(v){return Number(v).toLocaleString("pt-BR",{style:"currency",currency:"BRL"})}
 function priceText(p){return p.price===null||p.price===undefined?"Valor a confirmar":brl(p.price)}
 function sleep(ms){return new Promise(r=>setTimeout(r,ms))}
-function readProductCache(){try{const x=JSON.parse(localStorage.getItem("mk_products_cache")||"null");return Array.isArray(x?.products)?x.products:[]}catch{return[]}}
+function readProductCache(maxAge=Infinity){try{const x=JSON.parse(localStorage.getItem("mk_products_cache")||"null");const age=Date.now()-Number(x?.at);return Array.isArray(x?.products)&&age>=0&&age<=maxAge?x.products:null}catch{return null}}
 function writeProductCache(list){try{localStorage.setItem("mk_products_cache",JSON.stringify({products:list,at:Date.now()}))}catch{}}
 function esc(v){return String(v??"").replace(/[&<>"']/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]))}
 function safeImg(v){try{const u=new URL(String(v||""),location.href);return ["https:","http:"].includes(u.protocol)?u.href:""}catch{return""}}
@@ -594,16 +594,20 @@ function render(){
   if(!list.length) $("#products").innerHTML='<div style="grid-column:1/-1;padding:40px;text-align:center;color:#76899d">Nenhum brinquedo encontrado.</div>';
 }
 let productsLoading=false;
-async function loadProducts(){
+async function loadProducts(force=false){
   if(productsLoading)return;
   productsLoading=true;
   try{
   const box=$("#products");
+  const recent=force?null:readProductCache(30000);
+  if(recent!==null){products=recent;render();renderCart();return}
   if(box)box.innerHTML='<div style="grid-column:1/-1;padding:38px;text-align:center;color:#76899d;font-weight:800" role="status">Carregando brinquedos...</div>';
   let lastError=null;
   for(let attempt=1;attempt<=3;attempt++){
     try{
       const r=await fetch(API+"?action=products",{cache:"no-store",signal:AbortSignal.timeout(8000)});
+      if(r.status===429){lastError=new Error("products_rate_limited");break}
+      if(r.status>=400&&r.status<500){lastError=new Error("products_http_"+r.status);break}
       if(!r.ok)throw new Error("products_http_"+r.status);
       const j=await r.json();
       if(!Array.isArray(j.products))throw new Error("products_invalid");
@@ -613,7 +617,7 @@ async function loadProducts(){
     }catch(e){lastError=e;if(attempt<3)await sleep(350*attempt)}
   }
   const cached=readProductCache();
-  if(cached.length){products=cached;render();renderCart();toast("Sem conexão com o catálogo. Exibindo a última versão salva.");return}
+  if(cached!==null){products=cached;render();renderCart();toast("Sem conexão com o catálogo. Exibindo a última versão salva.");return}
   if(box)box.innerHTML='<div style="grid-column:1/-1;padding:34px;text-align:center;color:#76899d"><strong style="display:block;color:#14243e;margin-bottom:8px">Não consegui carregar os brinquedos agora.</strong><button class="pbtn view" data-retry-products>Tentar novamente</button></div>';
   console.error(lastError);
   }finally{productsLoading=false;}
@@ -665,7 +669,7 @@ $("#toggleCats").onclick=()=>{const box=$("#allCats"),show=!box.classList.contai
 $all(".catCard").forEach(b=>b.onclick=()=>setFilter(b.dataset.cat));
 $all(".filterChip").forEach(b=>b.onclick=()=>setFilter(b.dataset.filter));
 
-$("#products").onclick=e=>{const retry=e.target.closest("[data-retry-products]"),v=e.target.closest("[data-view]"),a=e.target.closest("[data-add]"),w=e.target.closest("[data-wa]"),f=e.target.closest("[data-fav]");if(retry){loadProducts();return}if(v)openProduct(v.dataset.view);if(a)addCart(a.dataset.add);if(w){const p=products.find(x=>x.id===w.dataset.wa);if(p){track("whatsapp",p.id);window.open("https://wa.me/5515996395699?text="+encodeURIComponent("Olá Mundo Kids! Quero saber mais sobre "+p.name+"."),"_blank")}}if(f)toggleFav(f.dataset.fav)};
+$("#products").onclick=e=>{const retry=e.target.closest("[data-retry-products]"),v=e.target.closest("[data-view]"),a=e.target.closest("[data-add]"),w=e.target.closest("[data-wa]"),f=e.target.closest("[data-fav]");if(retry){loadProducts(true);return}if(v)openProduct(v.dataset.view);if(a)addCart(a.dataset.add);if(w){const p=products.find(x=>x.id===w.dataset.wa);if(p){track("whatsapp",p.id);window.open("https://wa.me/5515996395699?text="+encodeURIComponent("Olá Mundo Kids! Quero saber mais sobre "+p.name+"."),"_blank")}}if(f)toggleFav(f.dataset.fav)};
 $("#addProduct").onclick=async()=>{if(selected&&await addCart(selected.id)){$("#productModal").close();openCart()}};
 
 $("#cartBtn").onclick=openCart;document.querySelectorAll("[data-cart-open]").forEach(b=>b.onclick=openCart);document.querySelectorAll("[data-track-open]").forEach(b=>b.onclick=openMyOrders);$("#accountMenuBtn").onclick=()=>{$("#nav").classList.remove("open");customerSession?openMyOrders():openAuth("account")};
