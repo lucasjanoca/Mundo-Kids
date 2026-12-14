@@ -587,13 +587,17 @@ function render(){
   }).join("");
   if(!list.length) $("#products").innerHTML='<div style="grid-column:1/-1;padding:40px;text-align:center;color:#76899d">Nenhum brinquedo encontrado.</div>';
 }
+let productsLoading=false;
 async function loadProducts(){
+  if(productsLoading)return;
+  productsLoading=true;
+  try{
   const box=$("#products");
   if(box)box.innerHTML='<div style="grid-column:1/-1;padding:38px;text-align:center;color:#76899d;font-weight:800" role="status">Carregando brinquedos...</div>';
   let lastError=null;
   for(let attempt=1;attempt<=3;attempt++){
     try{
-      const r=await fetch(API+"?action=products",{cache:"no-store"});
+      const r=await fetch(API+"?action=products",{cache:"no-store",signal:AbortSignal.timeout(8000)});
       if(!r.ok)throw new Error("products_http_"+r.status);
       const j=await r.json();
       if(!Array.isArray(j.products))throw new Error("products_invalid");
@@ -606,6 +610,7 @@ async function loadProducts(){
   if(cached.length){products=cached;render();renderCart();toast("Sem conexão com o catálogo. Exibindo a última versão salva.");return}
   if(box)box.innerHTML='<div style="grid-column:1/-1;padding:34px;text-align:center;color:#76899d"><strong style="display:block;color:#14243e;margin-bottom:8px">Não consegui carregar os brinquedos agora.</strong><button class="pbtn view" data-retry-products>Tentar novamente</button></div>';
   console.error(lastError);
+  }finally{productsLoading=false;}
 }
 function setFilter(f){filter=f;$all(".filterChip").forEach(b=>b.classList.toggle("on",b.dataset.filter===f));render();$("#brinquedos").scrollIntoView({behavior:"smooth"})}
 function openProduct(id){const p=products.find(x=>x.id===id);if(!p)return;selected=p;$("#mi").src=p.image_url;$("#mi").alt=p.name;$("#mt").textContent=p.name;$("#md").textContent=p.description;$("#ma").textContent=p.age;$("#mtag").textContent=p.label;$("#mp").textContent=priceText(p);$("#mw").href="https://wa.me/5515996395699?text="+encodeURIComponent("Olá Mundo Kids! Quero saber mais sobre "+p.name+".");track("product_view",p.id);$("#productModal").showModal()}
