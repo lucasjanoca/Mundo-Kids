@@ -535,7 +535,7 @@ dialog::backdrop{background:rgba(10,24,39,.62);backdrop-filter:blur(3px)}
     <button class="close" data-close="trackModal">×</button>
     <h2 class="trackTitle">Meus pedidos</h2>
     <div class="accountBar"><div><strong id="accountName">Minha conta</strong><small id="accountEmail"></small></div><button type="button" id="customerLogout">Sair</button></div>
-    <div class="myOrders" id="myOrders"></div>
+    <div class="myOrders" id="myOrders" aria-live="polite"></div>
     <div class="trackResult" id="trackResult"></div>
   </div>
 </dialog>
@@ -565,7 +565,7 @@ function saveCart(){localStorage.setItem("mk_order_cart",JSON.stringify(cart));u
 function saveFavs(){localStorage.setItem("mk_favorites",JSON.stringify([...favorites]))}
 function updateCartCount(){const n=Object.values(cart).reduce((s,q)=>s+Number(q||0),0);$("#cart").textContent=n}
 function track(type,productId=null){fetch(API+"?action=event",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({client_id:clientId(),event_type:type,product_id:productId})}).catch(()=>{})}
-function toast(t){const e=$("#toast");e.textContent=t;e.classList.add("show");setTimeout(()=>e.classList.remove("show"),1900)}
+let toastTimer;function toast(t){const e=$("#toast");e.textContent=t;e.classList.add("show");clearTimeout(toastTimer);toastTimer=setTimeout(()=>e.classList.remove("show"),3000)}
 function brl(v){return Number(v).toLocaleString("pt-BR",{style:"currency",currency:"BRL"})}
 function priceText(p){return p.price===null||p.price===undefined?"Valor a confirmar":brl(p.price)}
 function sleep(ms){return new Promise(r=>setTimeout(r,ms))}
@@ -614,7 +614,7 @@ async function loadProducts(){
 }
 function setFilter(f){filter=f;$all(".filterChip").forEach(b=>b.classList.toggle("on",b.dataset.filter===f));render();$("#brinquedos").scrollIntoView({behavior:"smooth"})}
 function openProduct(id){const p=products.find(x=>x.id===id);if(!p)return;selected=p;$("#mi").src=p.image_url;$("#mi").alt=p.name;$("#mt").textContent=p.name;$("#md").textContent=p.description;$("#ma").textContent=p.age;$("#mtag").textContent=p.label;$("#mp").textContent=priceText(p);$("#mw").href="https://wa.me/5515996395699?text="+encodeURIComponent("Olá Mundo Kids! Quero saber mais sobre "+p.name+".");track("product_view",p.id);$("#productModal").showModal()}
-async function addCart(id,qty=1){if(!(await requireCustomer("cart:"+id)))return false;const p=products.find(x=>x.id===id);if(!p)return false;cart[id]=Math.min(20,(cart[id]||0)+qty);saveCart();renderCart();track("add_cart",id);toast(p.name+" adicionado ao pedido.");return true}
+async function addCart(id,qty=1){const p=products.find(x=>x.id===id);if(!p)return false;cart[id]=Math.min(20,(cart[id]||0)+qty);saveCart();renderCart();track("add_cart",id);toast(p.name+" adicionado ao pedido.");return true}
 function toggleFav(id){
   const saving=!favorites.has(id);
   if(saving)favorites.add(id);else favorites.delete(id);
@@ -628,7 +628,7 @@ function toggleFav(id){
 
 function renderCart(){
   const entries=Object.entries(cart).filter(([id,q])=>q>0&&products.some(p=>p.id===id));
-  if(!entries.length){$("#cartList").innerHTML='<div style="text-align:center;padding:34px;color:#76899d">Seu pedido está vazio.</div>';$("#checkoutOpen").disabled=true;$("#cartTotal").textContent="A confirmar";return}
+  if(!entries.length){$("#cartList").innerHTML='<div style="text-align:center;padding:34px;color:#76899d">Seu pedido está vazio.<br><button type="button" class="btn btnPrimary" data-browse-products style="margin-top:16px">Escolher brinquedos</button></div>';$("#checkoutOpen").disabled=true;$("#cartTotal").textContent="A confirmar";return}
   $("#checkoutOpen").disabled=false;let total=0,pending=false;
   $("#cartList").innerHTML=entries.map(([id,q])=>{const p=products.find(x=>x.id===id);if(p.price==null)pending=true;else total+=Number(p.price)*q;return '<div class="cartItem"><img src="'+esc(safeImg(p.image_url))+'" alt="'+esc(p.name)+'"><div><strong>'+esc(p.name)+'</strong><small>'+esc(priceText(p))+'</small><button class="remove" data-remove="'+esc(id)+'">Remover</button></div><div class="qty"><button data-minus="'+esc(id)+'">−</button><b>'+Number(q)+'</b><button data-plus="'+esc(id)+'">+</button></div></div>'}).join("");
   $("#cartTotal").textContent=pending?(total>0?brl(total)+" + itens a confirmar":"Valor a confirmar"):brl(total);
@@ -665,7 +665,7 @@ $("#addProduct").onclick=async()=>{if(selected&&await addCart(selected.id)){$("#
 $("#cartBtn").onclick=openCart;document.querySelectorAll("[data-cart-open]").forEach(b=>b.onclick=openCart);document.querySelectorAll("[data-track-open]").forEach(b=>b.onclick=openMyOrders);$("#accountMenuBtn").onclick=()=>{$("#nav").classList.remove("open");customerSession?openMyOrders():openAuth("account")};
 $all("[data-close]").forEach(b=>b.onclick=()=>$("#"+b.dataset.close).close());
 
-$("#cartList").onclick=e=>{const plus=e.target.closest("[data-plus]"),minus=e.target.closest("[data-minus]"),rem=e.target.closest("[data-remove]");if(plus){cart[plus.dataset.plus]=Math.min(20,(cart[plus.dataset.plus]||0)+1);saveCart();renderCart()}if(minus){const id=minus.dataset.minus;cart[id]=Math.max(0,(cart[id]||0)-1);if(!cart[id])delete cart[id];saveCart();renderCart()}if(rem){delete cart[rem.dataset.remove];saveCart();renderCart()}};
+$("#cartList").onclick=e=>{if(e.target.closest("[data-browse-products]")){$("#cartModal").close();$("#brinquedos").scrollIntoView({behavior:"smooth"});return}const plus=e.target.closest("[data-plus]"),minus=e.target.closest("[data-minus]"),rem=e.target.closest("[data-remove]");if(plus){cart[plus.dataset.plus]=Math.min(20,(cart[plus.dataset.plus]||0)+1);saveCart();renderCart()}if(minus){const id=minus.dataset.minus;cart[id]=Math.max(0,(cart[id]||0)-1);if(!cart[id])delete cart[id];saveCart();renderCart()}if(rem){delete cart[rem.dataset.remove];saveCart();renderCart()}};
 
 $("#checkoutOpen").onclick=startCheckout;
 $("#backCart").onclick=()=>{$("#checkoutForm").classList.add("hidden");$("#cartStage").classList.remove("hidden")};
@@ -691,7 +691,7 @@ $("#googleLogin").onclick=async()=>{pendingAction=pendingAction||localStorage.ge
 $("#authForm").onsubmit=async e=>{e.preventDefault();const btn=$("#authSubmit");btn.disabled=true;showAuthMessage(authMode==="signup"?"Criando sua conta...":"Entrando...","ok");try{const email=$("#authEmail").value.trim().toLowerCase(),password=$("#authPassword").value;if(authMode==="signup"){const full_name=$("#authName").value.trim();if(full_name.length<2){showAuthMessage("Digite seu nome.","err");return}const {data,error}=await authDb.auth.signUp({email,password,options:{emailRedirectTo:location.origin+location.pathname,data:{full_name}}});if(error)throw error;if(!data.session){showAuthMessage("Conta criada! Confira seu e-mail para confirmar e depois entre.","ok");return}customerSession=data.session}else{const {data,error}=await authDb.auth.signInWithPassword({email,password});if(error)throw error;customerSession=data.session}$("#authModal").close();await loadAccount();await continuePending()}catch(err){showAuthMessage(err?.message?.includes("Invalid login")?"E-mail ou senha incorretos.":(err?.message||"Não foi possível entrar."),"err")}finally{btn.disabled=false}};
 $("#customerLogout").onclick=async()=>{await authDb.auth.signOut();customerSession=null;cart={};localStorage.removeItem("mk_order_cart");updateCartCount();renderCart();$("#trackModal").close();toast("Você saiu da sua conta.")};
 authDb.auth.onAuthStateChange((event,session)=>{customerSession=session;if(event==="SIGNED_IN"){setTimeout(async()=>{await loadAccount();const p=localStorage.getItem("mk_pending_auth_action");if(p){pendingAction=p;await continuePending()}},0)}});
-(async()=>{await refreshCustomerSession();if(customerSession){await loadAccount();const p=localStorage.getItem("mk_pending_auth_action");if(p){pendingAction=p;await continuePending()}}else{cart={};localStorage.removeItem("mk_order_cart");updateCartCount();renderCart()}})();
+(async()=>{await refreshCustomerSession();if(customerSession){await loadAccount();const p=localStorage.getItem("mk_pending_auth_action");if(p){pendingAction=p;await continuePending()}}else{updateCartCount();renderCart()}})();
 
 $("#gift").onsubmit=e=>{e.preventDefault();const a=$("#age").value,i=$("#interest").value,b=$("#budget").value;track("gift");const text="Olá Mundo Kids! Quero sugestões de presente para "+a+". Interesse: "+i+". Faixa de valor: "+b;const r=$("#giftResult");r.innerHTML='<a class="giftCta" target="_blank" rel="noopener" href="https://wa.me/5515996395699?text='+encodeURIComponent(text)+'">💬 Falar com a Mundo Kids no WhatsApp →</a>';r.classList.add("show")};
 
