@@ -250,6 +250,12 @@ dialog::backdrop{background:rgba(10,24,39,.62);backdrop-filter:blur(3px)}
   #cartModal{width:100%;max-width:100%;border-radius:0}
   .checkoutGrid{grid-template-columns:1fr}.checkoutGrid .wide{grid-column:auto}
 }
+
+/* InfoTech UX: preserve brand, normalize interaction feedback. */
+:is(a,button,input,select,textarea):focus-visible{outline:3px solid #075eff;outline-offset:3px}
+:where(.btn,.pbtn,.filterChip,#checkoutOpen){min-height:44px}
+button:disabled{cursor:not-allowed}
+@media(pointer:coarse){.qty button{min-width:44px;min-height:44px}.close{min-width:44px;min-height:44px}}
 </style>
 </head>
 <body>
